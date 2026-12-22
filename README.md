@@ -14,4 +14,4 @@ pip install -r requirements.txt
 ollama pull gemma4
 
 # 3. Ejecutar la aplicación
-python AeV4_DebuggerIA_CarlosAlcañizAlabau.py
+python AeV5.py
