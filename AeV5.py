@@ -8,9 +8,10 @@ import os
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434/api/chat")
 MODELO_LLM = os.getenv("MODELO_LLM", "gemma4")
 
+
 class AnalizadorOCR:
     def __init__(self, idiomas=["es", "en"]):
-        print("Cargando modelo EasyOCR...")
+        print("Cargando modelo EasyOCR...", flush=True)
         self.reader = easyocr.Reader(idiomas)
 
     def analizar_imagen(self, imagen_rgb):
@@ -74,6 +75,7 @@ class AnalizadorOCR:
         imagen_resultado_rgb = cv2.cvtColor(imagen_resultado, cv2.COLOR_BGR2RGB)
         return imagen_resultado_rgb, texto_final, resumen
 
+
 def consultar_gemma(pregunta, contexto_ocr, historial):
     sistema_prompt = (
         "Eres un Tutor IA inteligente. Ayuda al usuario respondiendo de forma clara "
@@ -113,16 +115,24 @@ def consultar_gemma(pregunta, contexto_ocr, historial):
 
     except requests.exceptions.ConnectionError:
         raise ConnectionError(
-            "No se pudo conectar con Ollama en http://localhost:11434."
+            f"No se pudo conectar con Ollama en {OLLAMA_URL}."
         )
     except requests.exceptions.Timeout:
         raise TimeoutError("El modelo tardó demasiado en responder (más de 180s).")
-    except requests.exceptions.HTTPError as e:
+    except requests.exceptions.HTTPError:
         raise RuntimeError(f"Error de Ollama ({respuesta.status_code}): {respuesta.text}")
     except Exception as e:
         raise RuntimeError(f"Error inesperado al consultar el LLM: {str(e)}")
 
-ocr = AnalizadorOCR(idiomas=["es", "en"])
+
+ocr = None
+def obtener_ocr():
+    global ocr
+    if ocr is None:
+        print("Cargando modelo EasyOCR por primera vez...", flush=True)
+        ocr = AnalizadorOCR(idiomas=["es", "en"])
+    return ocr
+
 
 def procesar_interaccion(imagen, pregunta, historial, contexto_guardado):
     print("\n--- BOTÓN PULSADO ---", flush=True)
@@ -143,7 +153,7 @@ def procesar_interaccion(imagen, pregunta, historial, contexto_guardado):
     if imagen is not None:
         try:
             print("1. Ejecutando OCR...", flush=True)
-            imagen_salida, texto_extraido, detalles_ocr = ocr.analizar_imagen(imagen)
+            imagen_salida, texto_extraido, detalles_ocr = obtener_ocr().analizar_imagen(imagen)
             print(f"1. OCR terminado. Texto: {texto_extraido[:60]}...", flush=True)
             if texto_extraido:
                 contexto_actual = texto_extraido
@@ -174,6 +184,7 @@ def procesar_interaccion(imagen, pregunta, historial, contexto_guardado):
 
     print("--- FIN DE INTERACCIÓN ---", flush=True)
     return imagen_salida, contexto_actual, detalles_ocr, historial, contexto_actual, ""
+
 
 def limpiar_todo():
     return None, "", "", [], "", ""
